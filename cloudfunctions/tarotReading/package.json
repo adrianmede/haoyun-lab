@@ -1,0 +1,7 @@
+{
+  "name": "haoyun-lab-tarot-reading",
+  "private": true,
+  "dependencies": {
+    "wx-server-sdk": "^3.0.1"
+  }
+}

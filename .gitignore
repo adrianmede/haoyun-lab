@@ -3,5 +3,6 @@
 !.env.example
 node_modules/
 dist/
+.swc/
 *.log
 .DS_Store

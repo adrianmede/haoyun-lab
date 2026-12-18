@@ -1,0 +1,22 @@
+{
+  "description": "好运研究所阶段一测试包",
+  "compileType": "miniprogram",
+  "projectname": "haoyun-lab",
+  "appid": "touristappid",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "postcss": true,
+    "minifyWXML": true,
+    "minifyWXSS": true,
+    "uploadWithSourceMap": true
+  },
+  "compileOptions": {
+    "minify": true
+  },
+  "miniprogramRoot": "dist",
+  "cloudfunctionRoot": "cloudfunctions",
+  "condition": {}
+}
