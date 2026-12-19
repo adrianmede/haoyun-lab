@@ -32,7 +32,6 @@ exports.main = async (event = {}) => {
   const action = event.action || 'summary'
   const requestId = event.requestId || `palm-${Date.now()}-${Math.random().toString(36).slice(2)}`
   try {
-    await enforceLimits(OPENID, 'palmReading')
     if (action === 'unlock') {
       const unlockToken = await createUnlock(OPENID, 'palmReading', requestId)
       if (!unlockToken) return { ok: false, action, error: { code: 'SUMMARY_REQUIRED', message: '请先完成简版识别', retryable: false } }
@@ -43,9 +42,15 @@ exports.main = async (event = {}) => {
       if (!record) return { ok: false, action, error: { code: 'UNLOCK_REQUIRED', message: '请先完成解锁或凭证已过期', retryable: false } }
       return { ok: true, action, requestId, lines: record.detail || fallbackDetail(), disclaimer: '本内容仅供娱乐和自我观察' }
     }
-    const detail = await buildDetail(event.imageFileId).catch((error) => { console.warn('palm model fallback', error && error.message); return fallbackDetail() })
+    await enforceLimits(OPENID, 'palmReading')
+    let mode = process.env.MOCK_MODE === '0' ? 'provider-ready' : 'mock'
+    const detail = await buildDetail(event.imageFileId).catch((error) => {
+      console.warn('palm model fallback', error && error.message)
+      mode = 'fallback'
+      return fallbackDetail()
+    })
     await registerRequest(OPENID, 'palmReading', requestId, crypto.createHash('sha256').update(String(event.imageFileId || requestId)).digest('hex'), detail)
     await cleanupTemp(event.imageFileId)
-    return { ok: true, action: 'summary', requestId, summary: '图片已进入阶段二模拟识别流程。', preview: detail.preview, detailLocked: true, unlockRequired: true, disclaimer: '本内容仅供娱乐和自我观察', mode: process.env.MOCK_MODE === '0' ? 'provider-ready' : 'mock' }
+    return { ok: true, action: 'summary', requestId, summary: '图片已完成简版识别。', preview: detail.preview, detailLocked: true, unlockRequired: true, disclaimer: '本内容仅供娱乐和自我观察', mode }
   } catch (error) { await cleanupTemp(event.imageFileId); return resultError(error) }
 }

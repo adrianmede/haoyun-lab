@@ -9,6 +9,12 @@ import { addQuestionHistory, getDailyUsage, getProfile, getUnlock, markDailyUsag
 
 const cards = ['星星', '隐者', '力量']
 
+function errorMessage(error: TarotReadingResponse['error'], fallback: string) {
+  if (typeof error === 'string' && error) return error
+  if (error && typeof error === 'object' && error.message) return error.message
+  return fallback
+}
+
 export default function QuestionPage() {
   const [question, setQuestion] = useState('')
   const [result, setResult] = useState<TarotReadingResponse | null>(null)
@@ -37,10 +43,12 @@ export default function QuestionPage() {
       })
       setResult(response)
       setRequestId(response.requestId || 'mock-request')
-      if (response.ok) {
-        markDailyUsage()
-        addQuestionHistory({ id: Date.now().toString(), createdAt: new Date().toISOString(), question: question.trim(), summary: response.summary || '' })
+      if (!response.ok) {
+        setError(errorMessage(response.error, '暂时没有拿到解读，请稍后重试'))
+        return
       }
+      markDailyUsage()
+      addQuestionHistory({ id: Date.now().toString(), createdAt: new Date().toISOString(), question: question.trim(), summary: response.summary || '' })
     } catch {
       setError('暂时没有拿到解读，请稍后重试')
     } finally {
@@ -49,16 +57,27 @@ export default function QuestionPage() {
   }
 
   const unlock = async () => {
+    setError('')
+    if (!requestId) {
+      setError('请先完成简版解读')
+      return
+    }
     setLoading(true)
     try {
       const unlocked = await tarotReading({ action: 'unlock', requestId })
-      if (unlocked.unlockToken) {
-        saveUnlock(`tarot:${requestId}`, unlocked.unlockToken)
-        const detail = await tarotReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken })
-        setResult({ ...result, ...detail } as TarotReadingResponse)
+      if (!unlocked.ok || !unlocked.unlockToken) {
+        setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
+        return
       }
-    } catch {
-      setError('模拟解锁失败，请稍后再试')
+      const detail = await tarotReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken })
+      if (!detail.ok) {
+        setError(errorMessage(detail.error, '详细解读暂时不可用，请稍后再试'))
+        return
+      }
+      saveUnlock(`tarot:${requestId}`, unlocked.unlockToken)
+      setResult((current) => current ? { ...current, ...detail } : current)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '解锁失败，请稍后再试')
     } finally {
       setLoading(false)
     }
@@ -69,7 +88,7 @@ export default function QuestionPage() {
   return (
     <View className='page'>
       <Text className='page-title'>问一事</Text>
-      <Text className='page-subtitle'>把问题说具体一点，阶段一用三张模拟牌回应。</Text>
+      <Text className='page-subtitle'>把问题说具体一点，用三张牌得到一份温和提示。</Text>
       <View className='section'>
         <Text className='section-title'>你的问题</Text>
         <Input className='input' maxlength={120} value={question} onInput={(event) => setQuestion(event.detail.value)} placeholder='例如：最近换工作该怎么考虑？' />

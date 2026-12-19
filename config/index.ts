@@ -30,5 +30,10 @@ export default defineConfig({
   h5: {
     publicPath: '/',
     staticDirectory: 'static',
+    htmlPluginOption: { template: 'src/index.html' },
+  },
+  copy: {
+    options: {},
+    patterns: [{ from: 'src/assets/tab', to: 'dist/assets/tab' }],
   },
 })

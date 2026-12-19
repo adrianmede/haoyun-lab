@@ -8,6 +8,12 @@ import { palmReading, PalmReadingResponse } from '../../lib/api'
 import { compressPalmImage, uploadPalmImage } from '../../lib/image'
 import { getUnlock, saveUnlock } from '../../lib/storage'
 
+function errorMessage(error: PalmReadingResponse['error'], fallback: string) {
+  if (typeof error === 'string' && error) return error
+  if (error && typeof error === 'object' && error.message) return error.message
+  return fallback
+}
+
 export default function PalmPage() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<PalmReadingResponse | null>(null)
@@ -26,6 +32,7 @@ export default function PalmPage() {
       const response = await palmReading({ action: 'summary', imageFileId: fileID })
       setResult(response)
       setRequestId(response.requestId || '')
+      if (!response.ok) setError(errorMessage(response.error, '识别失败，请重新拍摄'))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '识别失败，请重新拍摄')
     } finally {
@@ -34,17 +41,27 @@ export default function PalmPage() {
   }
 
   const unlock = async () => {
-    if (!requestId) return
+    setError('')
+    if (!requestId) {
+      setError('请先完成简版识别')
+      return
+    }
     setLoading(true)
     try {
       const unlocked = await palmReading({ action: 'unlock', requestId })
-      if (unlocked.unlockToken) {
-        saveUnlock(`palm:${requestId}`, unlocked.unlockToken)
-        const detail = await palmReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken, imageFileId })
-        setResult({ ...result, ...detail } as PalmReadingResponse)
+      if (!unlocked.ok || !unlocked.unlockToken) {
+        setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
+        return
       }
-    } catch {
-      setError('模拟解锁失败，请稍后再试')
+      const detail = await palmReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken, imageFileId })
+      if (!detail.ok) {
+        setError(errorMessage(detail.error, '详细结果暂时不可用，请稍后再试'))
+        return
+      }
+      saveUnlock(`palm:${requestId}`, unlocked.unlockToken)
+      setResult((current) => current ? { ...current, ...detail } : current)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '解锁失败，请稍后再试')
     } finally {
       setLoading(false)
     }
@@ -55,10 +72,10 @@ export default function PalmPage() {
   return (
     <View className='page'>
       <Text className='page-title'>拍照测</Text>
-      <Text className='page-subtitle'>光线明亮，手掌摊开，占满画面。图片会压缩后进入阶段一模拟流程。</Text>
+      <Text className='page-subtitle'>光线明亮，手掌摊开，占满画面。图片会压缩后进入安全识别流程。</Text>
       <View className='section'>
         <Text className='section-title'>拍手相</Text>
-        <Text className='body-text muted'>阶段一只返回模拟结果。图片会先压缩成长边不超过 1280px 的 JPEG，云函数处理后删除临时文件。</Text>
+        <Text className='body-text muted'>图片会先压缩成长边不超过 1280px 的 JPEG，云函数处理后删除临时文件。未配置模型时会返回安全的备用提示。</Text>
         <Button className='button' onClick={choosePalm}>选择或拍摄手掌照片</Button>
       </View>
       {loading && <Loading label='正在看看掌纹是否清晰……' />}

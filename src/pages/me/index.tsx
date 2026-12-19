@@ -44,7 +44,7 @@ export default function MePage() {
       </View>
       <View className='section'>
         <Text className='section-title'>关系契合度</Text>
-        <Text className='body-text muted'>结果由纯前端确定性算法生成，同一对星座保持一致。</Text>
+        <Text className='body-text muted'>阶段二由云函数生成，同一对星座会先显示本地备用结果，未配置模型时继续使用备用提示。</Text>
         <Picker mode='selector' range={zodiacList} value={zodiacList.indexOf(firstZodiac)} onChange={(event) => setFirstZodiac(zodiacList[Number(event.detail.value)])}>
           <View className='input'><Text>第一人 · {firstZodiac}</Text></View>
         </Picker>

@@ -28,7 +28,6 @@ exports.main = async (event = {}) => {
   const action = event.action || 'summary'
   const requestId = event.requestId || `tarot-${Date.now()}-${Math.random().toString(36).slice(2)}`
   try {
-    await enforceLimits(OPENID, 'tarotReading')
     if (action === 'unlock') {
       const unlockToken = await createUnlock(OPENID, 'tarotReading', requestId)
       if (!unlockToken) return { ok: false, action, error: { code: 'SUMMARY_REQUIRED', message: '请先完成简版解读', retryable: false } }
@@ -39,8 +38,14 @@ exports.main = async (event = {}) => {
       if (!record) return { ok: false, action, error: { code: 'UNLOCK_REQUIRED', message: '请先完成解锁或凭证已过期', retryable: false } }
       return { ok: true, action, requestId, detail: record.detail || fallbackDetail(event), disclaimer: '本内容仅供娱乐和自我观察' }
     }
-    const detail = await buildDetail(event).catch((error) => { console.warn('tarot model fallback', error && error.message); return fallbackDetail(event) })
+    await enforceLimits(OPENID, 'tarotReading')
+    let mode = process.env.MOCK_MODE === '0' ? 'provider-ready' : 'mock'
+    const detail = await buildDetail(event).catch((error) => {
+      console.warn('tarot model fallback', error && error.message)
+      mode = 'fallback'
+      return fallbackDetail(event)
+    })
     await registerRequest(OPENID, 'tarotReading', requestId, requestHash(event), detail)
-    return { ok: true, action: 'summary', requestId, summary: '先照顾好当下的感受，再从一个小行动开始。', preview: '你正在重新整理自己的优先顺序。', detailLocked: true, unlockRequired: true, disclaimer: '本内容仅供娱乐和自我观察', mode: process.env.MOCK_MODE === '0' ? 'provider-ready' : 'mock' }
+    return { ok: true, action: 'summary', requestId, summary: '先照顾好当下的感受，再从一个小行动开始。', preview: '你正在重新整理自己的优先顺序。', detailLocked: true, unlockRequired: true, disclaimer: '本内容仅供娱乐和自我观察', mode }
   } catch (error) { return resultError(error) }
 }

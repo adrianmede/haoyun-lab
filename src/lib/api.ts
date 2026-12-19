@@ -1,5 +1,7 @@
 import { callCloudFunction } from './cloud'
 
+export type ApiError = string | { code?: string; message?: string; retryable?: boolean }
+
 export type TarotReadingResponse = {
   ok: boolean
   action: 'summary' | 'unlock' | 'detail'
@@ -10,7 +12,7 @@ export type TarotReadingResponse = {
   detailLocked?: boolean
   unlockRequired?: boolean
   requestId?: string
-  error?: string
+  error?: ApiError
 }
 
 export type PalmReadingResponse = {
@@ -23,7 +25,7 @@ export type PalmReadingResponse = {
   detailLocked?: boolean
   unlockRequired?: boolean
   requestId?: string
-  error?: string
+  error?: ApiError
 }
 
 export function tarotReading(data: Record<string, unknown>) {

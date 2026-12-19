@@ -37,13 +37,21 @@ function minuteKey(date = new Date()) {
   return date.toISOString().slice(0, 16).replace(':', '')
 }
 
+function isMissingDocumentError(error) {
+  const text = [error && error.errCode, error && error.errMsg, error && error.message, error && error.code]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return ['not exist', 'not_exist', 'does not exist', '不存在', 'document not found', 'collection not found', 'database_doc_not_exist', 'database_collection_not_exist'].some((fragment) => text.includes(fragment))
+}
+
 async function bump(transaction, collectionName, key, limit, metadata) {
   const ref = transaction.collection(collectionName).doc(hashId(key))
   let snapshot = null
   try {
     snapshot = await ref.get()
   } catch (error) {
-    if (!String(error.errCode || error.message).includes('not exist')) throw error
+    if (!isMissingDocumentError(error)) throw error
   }
 
   const current = snapshot && snapshot.data ? Number(snapshot.data.count || 0) : 0

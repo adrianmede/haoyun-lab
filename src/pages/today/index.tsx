@@ -1,23 +1,40 @@
 import { Button, Canvas, Image, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Disclaimer } from '../../components/Disclaimer'
 import { callCloudFunction } from '../../lib/cloud'
 import { dailyFortune } from '../../lib/deterministic'
 import { getProfile, getUserSeed, Profile } from '../../lib/storage'
 
+function wrapShareText(value: string, maxChars = 18, maxLines = 3) {
+  const chars = Array.from(value || '')
+  const lines: string[] = []
+  for (let index = 0; index < chars.length && lines.length < maxLines; index += maxChars) {
+    lines.push(chars.slice(index, index + maxChars).join(''))
+  }
+  if (chars.length > maxChars * maxLines && lines.length) {
+    lines[lines.length - 1] = `${lines[lines.length - 1].slice(0, -1)}…`
+  }
+  return lines.length ? lines : ['']
+}
+
 export default function TodayPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [fortune, setFortune] = useState(() => dailyFortune(new Date().toISOString().slice(0, 10), getUserSeed(), '默认'))
   const [sharePath, setSharePath] = useState('')
+  const modelKeyRef = useRef('')
 
   useDidShow(() => {
     const currentProfile = getProfile()
     setProfile(currentProfile)
     const date = new Date().toISOString().slice(0, 10)
-    const localFortune = dailyFortune(date, getUserSeed(), currentProfile?.zodiac || '默认')
+    const zodiac = currentProfile?.zodiac || '默认'
+    const localFortune = dailyFortune(date, getUserSeed(), zodiac)
     setFortune(localFortune)
-    void callCloudFunction<{ ok: boolean; result?: Partial<typeof localFortune> }>('textReading', { kind: 'fortune', date, zodiac: currentProfile?.zodiac || '默认' }).then((response) => {
+    const modelKey = `${date}:${zodiac}`
+    if (modelKeyRef.current === modelKey) return
+    modelKeyRef.current = modelKey
+    void callCloudFunction<{ ok: boolean; result?: Partial<typeof localFortune> }>('textReading', { kind: 'fortune', date, zodiac }).then((response) => {
       if (response.ok && response.result) setFortune((current) => ({ ...current, ...response.result }))
     }).catch(() => undefined)
   })
@@ -37,7 +54,7 @@ export default function TodayPage() {
       context.setFillStyle('#aaa1c1')
       context.setFontSize(23)
       context.fillText(`幸运色 ${fortune.luckyColor}  ·  ${fortune.card} ${fortune.orientation}`, 40, 260)
-      context.fillText(fortune.advice, 40, 340)
+      wrapShareText(fortune.advice).forEach((line, index) => context.fillText(line, 40, 340 + index * 38))
       context.draw(false, async () => {
         try {
           const output = await Taro.canvasToTempFilePath({ canvasId: 'fortune-share', width: 600, height: 900 })
