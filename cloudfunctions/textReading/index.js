@@ -4,8 +4,20 @@ const { callZhipu } = require('./model')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV, traceUser: true })
 
+function hash(value) {
+  let result = 2166136261
+  for (let index = 0; index < value.length; index += 1) {
+    result ^= value.charCodeAt(index)
+    result = Math.imul(result, 16777619)
+  }
+  return Math.abs(result >>> 0)
+}
+
 function fallback(event) {
-  if (event.kind === 'relationship') return { score: 60, advice: '相处时先说清期待，再给彼此留出调整空间。' }
+  if (event.kind === 'relationship') {
+    const pair = [String(event.first || ''), String(event.second || '')].sort().join('|')
+    return { score: 60 + (hash(`relationship:${pair}`) % 36), advice: '相处时先说清期待，再给彼此留出调整空间。' }
+  }
   return { advice: '把复杂的事拆成今天能完成的一小步。', luckyColor: '月金', luckyNumber: 7, card: '节制', orientation: '正位' }
 }
 

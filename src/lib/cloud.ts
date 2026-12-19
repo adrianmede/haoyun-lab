@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { relationshipScore } from './deterministic'
 
 const mockRequests = new Map<string, { token: string; expiresAt: number }>()
 
@@ -28,7 +29,7 @@ async function mockCloudFunction<T>(name: string, data: Record<string, unknown>)
   if (name === 'health') return { ok: true, function: 'health', mode: 'mock' } as T
   if (name === 'textReading') {
     return data.kind === 'relationship'
-      ? { ok: true, kind: 'relationship', result: { score: 60, advice: '相处时先说清期待，再给彼此留出调整空间。' }, mode: 'mock' } as T
+      ? { ok: true, kind: 'relationship', result: { score: relationshipScore(String(data.first || ''), String(data.second || '')).score, advice: '相处时先说清期待，再给彼此留出调整空间。' }, mode: 'mock' } as T
       : { ok: true, kind: 'fortune', result: { advice: '把复杂的事拆成今天能完成的一小步。', luckyColor: '月金', luckyNumber: 7, card: '节制', orientation: '正位' }, mode: 'mock' } as T
   }
   if (name !== 'tarotReading' && name !== 'palmReading') throw new Error(`Unknown cloud function: ${name}`)
@@ -37,7 +38,7 @@ async function mockCloudFunction<T>(name: string, data: Record<string, unknown>)
     mockRequests.set(`${name}:${requestId}`, { token: '', expiresAt: Date.now() + 30 * 60 * 1000 })
     return name === 'tarotReading'
       ? { ok: true, action: 'summary', requestId, summary: '先照顾好当下的感受，再从一个小行动开始。', preview: 'H5 预览模式只展示摘要，详细内容由云函数生成。', detailLocked: true, unlockRequired: true, mode: 'mock' } as T
-      : { ok: true, action: 'summary', requestId, summary: '图片已进入 H5 模拟识别流程。', preview: 'H5 预览模式只展示摘要，详细内容由云函数生成。', detailLocked: true, unlockRequired: true, mode: 'mock' } as T
+      : { ok: true, action: 'summary', requestId, summary: '图片已进入 H5 预览识别流程。', preview: 'H5 预览模式只展示摘要，详细内容由云函数生成。', detailLocked: true, unlockRequired: true, mode: 'mock' } as T
   }
   if (action === 'unlock') {
     const pending = mockRequests.get(`${name}:${requestId}`)

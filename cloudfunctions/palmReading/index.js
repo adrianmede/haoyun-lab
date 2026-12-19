@@ -1,6 +1,6 @@
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
-const { LimitError, createUnlock, registerRequest, enforceLimits, verifyUnlock } = require('./guard')
+const { LimitError, createUnlock, registerRequest, enforceLimits, verifyUnlock, consumeUnlock } = require('./guard')
 const { callZhipu } = require('./model')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV, traceUser: true })
@@ -40,7 +40,9 @@ exports.main = async (event = {}) => {
     if (action === 'detail') {
       const record = await verifyUnlock(OPENID, 'palmReading', requestId, event.unlockToken)
       if (!record) return { ok: false, action, error: { code: 'UNLOCK_REQUIRED', message: '请先完成解锁或凭证已过期', retryable: false } }
-      return { ok: true, action, requestId, lines: record.detail || fallbackDetail(), disclaimer: '本内容仅供娱乐和自我观察' }
+      const lines = record.detail || fallbackDetail()
+      await consumeUnlock(OPENID, 'palmReading', requestId)
+      return { ok: true, action, requestId, lines, disclaimer: '本内容仅供娱乐和自我观察' }
     }
     await enforceLimits(OPENID, 'palmReading')
     let mode = process.env.MOCK_MODE === '0' ? 'provider-ready' : 'mock'

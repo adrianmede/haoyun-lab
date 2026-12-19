@@ -37,12 +37,18 @@ function minuteKey(date = new Date()) {
   return date.toISOString().slice(0, 16).replace(':', '')
 }
 
+const MISSING_DOCUMENT_CODES = new Set([
+  'database_doc_not_exist',
+  'database_collection_not_exist',
+  'cloud.database.document.notexist',
+  'cloud.database.collection.notexist',
+])
+
 function isMissingDocumentError(error) {
-  const text = [error && error.errCode, error && error.errMsg, error && error.message, error && error.code]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-  return ['not exist', 'not_exist', 'does not exist', '不存在', 'document not found', 'collection not found', 'database_doc_not_exist', 'database_collection_not_exist'].some((fragment) => text.includes(fragment))
+  const codes = [error && error.errCode, error && error.code].filter(Boolean).map((value) => String(value).toLowerCase())
+  if (codes.some((code) => MISSING_DOCUMENT_CODES.has(code))) return true
+  const messages = [error && error.errMsg, error && error.message].filter(Boolean).join(' ')
+  return /document\s+(not found|does not exist)/i.test(messages) || /collection\s+(not found|does not exist)/i.test(messages) || /文档不存在|集合不存在/.test(messages)
 }
 
 async function bump(transaction, collectionName, key, limit, metadata) {
@@ -106,13 +112,22 @@ async function verifyUnlock(openid, functionName, requestId, token) {
   try {
     const snapshot = await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).get()
     const data = snapshot.data
-    if (!data || data.status !== 'issued' || data.tokenHash !== tokenHash(token)) return false
+    const retryMinutes = Number(process.env.UNLOCK_RETRY_MINUTES || 5)
+    const retryableConsumed = data && data.status === 'consumed' && data.consumedAt && Date.now() - new Date(data.consumedAt).getTime() <= (Number.isFinite(retryMinutes) && retryMinutes > 0 ? retryMinutes : 5) * 60 * 1000
+    if (!data || (data.status !== 'issued' && !retryableConsumed) || data.tokenHash !== tokenHash(token)) return false
     if (data.expiresAt && new Date(data.expiresAt).getTime() <= Date.now()) return false
-    await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).update({ data: { status: 'consumed', consumedAt: new Date() } })
     return data
   } catch {
     return false
   }
 }
 
-module.exports = { LimitError, dayKey, createUnlock, registerRequest, enforceLimits, verifyUnlock }
+async function consumeUnlock(openid, functionName, requestId) {
+  try {
+    await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).update({ data: { status: 'consumed', consumedAt: new Date() } })
+  } catch (error) {
+    console.warn('unlock consume failed', error && error.message)
+  }
+}
+
+module.exports = { LimitError, dayKey, createUnlock, registerRequest, enforceLimits, verifyUnlock, consumeUnlock }
