@@ -48,16 +48,6 @@ npm run typecheck
 npm test
 ```
 
-## 本地 Node+Fastify 后端骨架
-
-另一份阶段一派活单要求保留本地后端接口骨架。它与微信云函数使用相同的接口形状，阶段一只返回模拟数据。
-
-```bash
-npm run dev:server
-```
-
-默认监听 `http://127.0.0.1:8787`，健康检查为 `/api/health`。环境变量 `PORT`、`USER_MINUTE_AI_LIMIT`、`USER_DAILY_AI_LIMIT` 和 `GLOBAL_DAILY_AI_LIMIT` 可调整本地限流。正式接入模型时，AI Key 只放服务端或云函数环境变量。
-
 ## 导入微信开发者工具
 
 1. 打开微信开发者工具并选择小程序项目。

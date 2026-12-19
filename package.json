@@ -9,9 +9,7 @@
     "dev:h5": "taro build --type h5 --watch",
     "build:h5": "taro build --type h5",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "dev:server": "node server/index.js",
-    "start:server": "node server/index.js"
+    "test": "vitest run"
   },
   "dependencies": {
     "@tarojs/components": "3.6.35",
@@ -21,12 +19,8 @@
     "@tarojs/runtime": "3.6.35",
     "@tarojs/shared": "3.6.35",
     "@tarojs/taro": "3.6.35",
-    "@fastify/cors": "9.0.1",
-    "@fastify/multipart": "8.3.1",
-    "fastify": "4.28.1",
     "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "zod": "3.23.8"
+    "react-dom": "18.2.0"
   },
   "devDependencies": {
     "@tarojs/cli": "3.6.35",
