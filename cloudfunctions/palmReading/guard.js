@@ -20,6 +20,15 @@ function hashId(value) {
   return crypto.createHash('sha1').update(value).digest('hex')
 }
 
+function tokenHash(value) {
+  return crypto.createHash('sha256').update(value).digest('hex')
+}
+
+function expiryDate() {
+  const ttl = Number(process.env.UNLOCK_TTL_MINUTES || 30)
+  return new Date(Date.now() + (Number.isFinite(ttl) && ttl > 0 ? ttl : 30) * 60 * 1000)
+}
+
 function dayKey(date = new Date()) {
   return date.toISOString().slice(0, 10)
 }
@@ -71,20 +80,31 @@ function unlockId(openid, functionName, requestId) {
 }
 
 async function createUnlock(openid, functionName, requestId) {
-  const token = crypto.randomBytes(24).toString('hex')
   const id = unlockId(openid, functionName, requestId)
-  await db.collection('unlock_records').doc(id).set({ data: { openid, functionName, requestId, token, mode: 'mock', createdAt: new Date() } })
+  let existing
+  try { existing = await db.collection('unlock_records').doc(id).get() } catch { existing = null }
+  if (!existing || !existing.data || existing.data.status !== 'pending') return null
+  const token = crypto.randomBytes(24).toString('hex')
+  await db.collection('unlock_records').doc(id).update({ data: { tokenHash: tokenHash(token), status: 'issued', mode: 'mock', issuedAt: new Date(), expiresAt: expiryDate() } })
   return token
+}
+
+async function registerRequest(openid, functionName, requestId, requestHash, detail) {
+  await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).set({ data: { openid, functionName, requestId, requestHash, detail, status: 'pending', mode: 'mock', createdAt: new Date(), expiresAt: expiryDate() } })
 }
 
 async function verifyUnlock(openid, functionName, requestId, token) {
   if (!openid || !requestId || !token) return false
   try {
     const snapshot = await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).get()
-    return Boolean(snapshot.data && snapshot.data.token === token)
+    const data = snapshot.data
+    if (!data || data.status !== 'issued' || data.tokenHash !== tokenHash(token)) return false
+    if (data.expiresAt && new Date(data.expiresAt).getTime() <= Date.now()) return false
+    await db.collection('unlock_records').doc(unlockId(openid, functionName, requestId)).update({ data: { status: 'consumed', consumedAt: new Date() } })
+    return data
   } catch {
     return false
   }
 }
 
-module.exports = { LimitError, dayKey, createUnlock, enforceLimits, verifyUnlock }
+module.exports = { LimitError, dayKey, createUnlock, registerRequest, enforceLimits, verifyUnlock }

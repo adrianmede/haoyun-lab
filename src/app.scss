@@ -179,3 +179,18 @@ button {
   padding-top: 24px;
   border-top: 1px solid rgba(239, 196, 106, 0.2);
 }
+
+.share-canvas {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 600px;
+  height: 900px;
+}
+
+.share-preview {
+  display: block;
+  width: 100%;
+  margin-top: 24px;
+  border-radius: 18px;
+}

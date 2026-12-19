@@ -3,14 +3,17 @@ import { useState } from 'react'
 import Taro from '@tarojs/taro'
 import { Disclaimer } from '../../components/Disclaimer'
 import { relationshipScore } from '../../lib/deterministic'
+import { callCloudFunction } from '../../lib/cloud'
 import { clearUserData, getProfile, Profile, saveProfile } from '../../lib/storage'
 
 const zodiacList = ['白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座', '水瓶座', '双鱼座']
 
 export default function MePage() {
   const [profile, setProfile] = useState<Profile>(() => getProfile() || { birthday: '', zodiac: '白羊座' })
+  const [firstZodiac, setFirstZodiac] = useState(() => getProfile()?.zodiac || '白羊座')
   const [otherZodiac, setOtherZodiac] = useState('狮子座')
   const [score, setScore] = useState<number | null>(null)
+  const [relationshipAdvice, setRelationshipAdvice] = useState('')
 
   const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch }))
 
@@ -42,14 +45,28 @@ export default function MePage() {
       <View className='section'>
         <Text className='section-title'>关系契合度</Text>
         <Text className='body-text muted'>结果由纯前端确定性算法生成，同一对星座保持一致。</Text>
-        <Picker mode='selector' range={zodiacList} value={0} onChange={(event) => setProfile((current) => ({ ...current, zodiac: current.zodiac }))}>
-          <View className='input'><Text>第一人 · {profile.zodiac}</Text></View>
+        <Picker mode='selector' range={zodiacList} value={zodiacList.indexOf(firstZodiac)} onChange={(event) => setFirstZodiac(zodiacList[Number(event.detail.value)])}>
+          <View className='input'><Text>第一人 · {firstZodiac}</Text></View>
         </Picker>
         <Picker mode='selector' range={zodiacList} value={zodiacList.indexOf(otherZodiac)} onChange={(event) => setOtherZodiac(zodiacList[Number(event.detail.value)])}>
           <View className='input'><Text>第二人 · {otherZodiac}</Text></View>
         </Picker>
-        <Button className='button' onClick={() => setScore(relationshipScore(profile.zodiac, otherZodiac).score)}>查看契合度</Button>
-        {score !== null && <Text className='body-text gold'>契合度 {score}% · 相处时记得给彼此留一点空间。</Text>}
+        <Button className='button' onClick={() => {
+          const fallback = relationshipScore(firstZodiac, otherZodiac)
+          setScore(fallback.score)
+          setRelationshipAdvice('相处时记得给彼此留一点空间。')
+          void callCloudFunction<{ ok: boolean; result?: { score?: number; advice?: string } }>('textReading', { kind: 'relationship', first: firstZodiac, second: otherZodiac }).then((response) => {
+            if (response.ok && response.result) {
+              if (typeof response.result.score === 'number') setScore(response.result.score)
+              if (response.result.advice) setRelationshipAdvice(response.result.advice)
+            }
+          }).catch(() => undefined)
+        }}>查看契合度</Button>
+        {score !== null && <Text className='body-text gold'>契合度 {score}% · {relationshipAdvice || '相处时记得给彼此留一点空间。'}</Text>}
+      </View>
+      <View className='section'>
+        <Text className='section-title'>隐私与使用说明</Text>
+        <Button className='button secondary' onClick={() => Taro.navigateTo({ url: '/pages/privacy/index' })}>查看隐私政策</Button>
       </View>
       <Disclaimer />
     </View>

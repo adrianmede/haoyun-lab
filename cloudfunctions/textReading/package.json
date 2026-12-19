@@ -1,0 +1,5 @@
+{
+  "name": "text-reading",
+  "private": true,
+  "dependencies": { "wx-server-sdk": "latest" }
+}

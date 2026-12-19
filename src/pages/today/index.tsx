@@ -1,22 +1,59 @@
-import { Button, Text, View } from '@tarojs/components'
+import { Button, Canvas, Image, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { Disclaimer } from '../../components/Disclaimer'
+import { callCloudFunction } from '../../lib/cloud'
 import { dailyFortune } from '../../lib/deterministic'
 import { getProfile, getUserSeed, Profile } from '../../lib/storage'
 
 export default function TodayPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [fortune, setFortune] = useState(() => dailyFortune(new Date().toISOString().slice(0, 10), getUserSeed(), '默认'))
+  const [sharePath, setSharePath] = useState('')
 
   useDidShow(() => {
     const currentProfile = getProfile()
     setProfile(currentProfile)
-    setFortune(dailyFortune(new Date().toISOString().slice(0, 10), getUserSeed(), currentProfile?.zodiac || '默认'))
+    const date = new Date().toISOString().slice(0, 10)
+    const localFortune = dailyFortune(date, getUserSeed(), currentProfile?.zodiac || '默认')
+    setFortune(localFortune)
+    void callCloudFunction<{ ok: boolean; result?: Partial<typeof localFortune> }>('textReading', { kind: 'fortune', date, zodiac: currentProfile?.zodiac || '默认' }).then((response) => {
+      if (response.ok && response.result) setFortune((current) => ({ ...current, ...response.result }))
+    }).catch(() => undefined)
   })
 
-  const showShareTip = () => {
-    Taro.showToast({ title: '阶段一已保留分享卡入口', icon: 'none' })
+  const generateShareCard = () => {
+    try {
+      const context = Taro.createCanvasContext('fortune-share')
+      context.setFillStyle('#1b1430')
+      context.fillRect(0, 0, 600, 900)
+      context.setFillStyle('#f6dda0')
+      context.setFontSize(34)
+      context.fillText('好运研究所 · 今日提示', 40, 78)
+      context.setFillStyle('#f9f4ff')
+      context.setFontSize(27)
+      context.fillText(`综合 ${fortune.scores.overall}  ·  爱情 ${fortune.scores.love}`, 40, 150)
+      context.fillText(`事业 ${fortune.scores.career}  ·  幸运数字 ${fortune.luckyNumber}`, 40, 205)
+      context.setFillStyle('#aaa1c1')
+      context.setFontSize(23)
+      context.fillText(`幸运色 ${fortune.luckyColor}  ·  ${fortune.card} ${fortune.orientation}`, 40, 260)
+      context.fillText(fortune.advice, 40, 340)
+      context.draw(false, async () => {
+        try {
+          const output = await Taro.canvasToTempFilePath({ canvasId: 'fortune-share', width: 600, height: 900 })
+          setSharePath(output.tempFilePath)
+          Taro.showToast({ title: '分享卡已生成', icon: 'success' })
+        } catch { Taro.showToast({ title: '当前环境暂不支持生成图片', icon: 'none' }) }
+      })
+    } catch { Taro.showToast({ title: '当前环境暂不支持生成图片', icon: 'none' }) }
+  }
+
+  const saveShareCard = async () => {
+    if (!sharePath) return
+    try {
+      await Taro.saveImageToPhotosAlbum({ filePath: sharePath })
+      Taro.showToast({ title: '已保存到相册', icon: 'success' })
+    } catch { Taro.showToast({ title: '保存失败，请检查相册权限', icon: 'none' }) }
   }
 
   return (
@@ -39,8 +76,18 @@ export default function TodayPage() {
         <Text className='section-title'>每日抽牌</Text>
         <Text className='body-text gold'>{fortune.card} · {fortune.orientation}</Text>
         <Text className='body-text'>今天适合把注意力放回能控制的小事。</Text>
-        <Button className='button secondary' onClick={showShareTip}>生成今日分享卡</Button>
+        <Button className='button secondary' onClick={generateShareCard}>生成今日分享卡</Button>
+        {sharePath && <Image className='share-preview' src={sharePath} mode='widthFix' />}
+        {sharePath && <Button className='button secondary' onClick={saveShareCard}>保存到相册</Button>}
       </View>
+
+      <View className='section'>
+        <Text className='section-title'>关系契合度</Text>
+        <Text className='body-text muted'>选择两个人的星座，看看相处时可以留意什么。</Text>
+        <Button className='button' onClick={() => Taro.switchTab({ url: '/pages/me/index' })}>进入关系契合度</Button>
+      </View>
+
+      <Canvas canvasId='fortune-share' className='share-canvas' />
 
       <Disclaimer />
     </View>
