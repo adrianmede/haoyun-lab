@@ -48,17 +48,22 @@ export default function PalmPage() {
     }
     setLoading(true)
     try {
-      const unlocked = await palmReading({ action: 'unlock', requestId })
-      if (!unlocked.ok || !unlocked.unlockToken) {
-        setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
-        return
+      const storageKey = `palm:${requestId}`
+      let unlockToken = getUnlock(storageKey)
+      if (!unlockToken) {
+        const unlocked = await palmReading({ action: 'unlock', requestId })
+        if (!unlocked.ok || !unlocked.unlockToken) {
+          setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
+          return
+        }
+        unlockToken = unlocked.unlockToken
+        saveUnlock(storageKey, unlockToken)
       }
-      const detail = await palmReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken, imageFileId })
+      const detail = await palmReading({ action: 'detail', requestId, unlockToken, imageFileId })
       if (!detail.ok) {
         setError(errorMessage(detail.error, '详细结果暂时不可用，请稍后再试'))
         return
       }
-      saveUnlock(`palm:${requestId}`, unlocked.unlockToken)
       setResult((current) => current ? { ...current, ...detail } : current)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '解锁失败，请稍后再试')
@@ -66,8 +71,6 @@ export default function PalmPage() {
       setLoading(false)
     }
   }
-
-  const tokenExists = requestId && getUnlock(`palm:${requestId}`)
 
   return (
     <View className='page'>
@@ -85,7 +88,7 @@ export default function PalmPage() {
           <Text className='section-title'>简版结果</Text>
           <Text className='body-text'>{result.summary}</Text>
           <Text className='body-text muted'>{result.preview}</Text>
-          {!tokenExists && result.detailLocked && <UnlockCard onUnlock={unlock} />}
+          {!result.lines && result.detailLocked && <UnlockCard onUnlock={unlock} />}
           {result.lines && (
             <View>
               <Text className='body-text'>事业线 · {result.lines.career}</Text>

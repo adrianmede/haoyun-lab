@@ -42,6 +42,7 @@ const MISSING_DOCUMENT_CODES = new Set([
   'database_collection_not_exist',
   'cloud.database.document.notexist',
   'cloud.database.collection.notexist',
+  '-502005',
 ])
 
 function isMissingDocumentError(error) {

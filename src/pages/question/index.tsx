@@ -64,17 +64,22 @@ export default function QuestionPage() {
     }
     setLoading(true)
     try {
-      const unlocked = await tarotReading({ action: 'unlock', requestId })
-      if (!unlocked.ok || !unlocked.unlockToken) {
-        setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
-        return
+      const storageKey = `tarot:${requestId}`
+      let unlockToken = getUnlock(storageKey)
+      if (!unlockToken) {
+        const unlocked = await tarotReading({ action: 'unlock', requestId })
+        if (!unlocked.ok || !unlocked.unlockToken) {
+          setError(errorMessage(unlocked.error, '解锁失败，请稍后再试'))
+          return
+        }
+        unlockToken = unlocked.unlockToken
+        saveUnlock(storageKey, unlockToken)
       }
-      const detail = await tarotReading({ action: 'detail', requestId, unlockToken: unlocked.unlockToken })
+      const detail = await tarotReading({ action: 'detail', requestId, unlockToken })
       if (!detail.ok) {
         setError(errorMessage(detail.error, '详细解读暂时不可用，请稍后再试'))
         return
       }
-      saveUnlock(`tarot:${requestId}`, unlocked.unlockToken)
       setResult((current) => current ? { ...current, ...detail } : current)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '解锁失败，请稍后再试')
@@ -82,8 +87,6 @@ export default function QuestionPage() {
       setLoading(false)
     }
   }
-
-  const tokenExists = requestId && getUnlock(`tarot:${requestId}`)
 
   return (
     <View className='page'>
@@ -104,7 +107,7 @@ export default function QuestionPage() {
           <Text className='section-title'>简版解读</Text>
           <Text className='body-text'>{result.summary}</Text>
           <Text className='body-text muted'>{result.preview}</Text>
-          {!tokenExists && result.detailLocked && <UnlockCard onUnlock={unlock} />}
+          {!result.detail && result.detailLocked && <UnlockCard onUnlock={unlock} />}
           {result.detail && (
             <View>
               <Text className='body-text'>过去 · {result.detail.past}</Text>
