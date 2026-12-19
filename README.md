@@ -90,7 +90,7 @@ npm test
 
 `tarotReading` 和 `palmReading` 都按 `openid` 做每分钟和每日计数，并使用云数据库记录全局每日调用上限。默认值可以通过云函数环境变量调整。
 
-解锁记录使用 SHA-256 凭证哈希，绑定 openid、函数名、请求 ID 和摘要请求，默认 30 分钟过期且只允许消费一次。可用 `UNLOCK_TTL_MINUTES` 调整有效期。
+解锁记录使用 SHA-256 凭证哈希，绑定 openid、函数名、请求 ID 和摘要请求，默认 30 分钟过期。详细内容成功返回后才消费凭证，网络失败时默认保留 5 分钟重试窗口，可用 `UNLOCK_TTL_MINUTES` 和 `UNLOCK_RETRY_MINUTES` 调整。
 
 ## 真机预览流程
 
