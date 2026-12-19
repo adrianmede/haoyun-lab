@@ -5,7 +5,7 @@ import { Disclaimer } from '../../components/Disclaimer'
 import { Loading } from '../../components/Loading'
 import { UnlockCard } from '../../components/UnlockCard'
 import { tarotReading, TarotReadingResponse } from '../../lib/api'
-import { addQuestionHistory, getDailyUsage, getProfile, getUnlock, markDailyUsage, saveUnlock } from '../../lib/storage'
+import { addQuestionHistory, getDailyUsage, getProfile, getUnlock, markDailyUsage, removeUnlock, saveUnlock } from '../../lib/storage'
 
 const cards = ['星星', '隐者', '力量']
 
@@ -77,6 +77,7 @@ export default function QuestionPage() {
       }
       const detail = await tarotReading({ action: 'detail', requestId, unlockToken })
       if (!detail.ok) {
+        if (detail.error && typeof detail.error === 'object' && detail.error.code === 'UNLOCK_REQUIRED') removeUnlock(storageKey)
         setError(errorMessage(detail.error, '详细解读暂时不可用，请稍后再试'))
         return
       }

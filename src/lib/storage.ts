@@ -80,3 +80,11 @@ export function saveUnlock(key: string, token: string) {
 export function getUnlock(key: string) {
   return read<Record<string, string>>(KEYS.unlocks, {})[key] || ''
 }
+
+export function removeUnlock(key: string) {
+  const unlocks = read<Record<string, string>>(KEYS.unlocks, {})
+  if (!unlocks[key]) return
+  const next = { ...unlocks }
+  delete next[key]
+  Taro.setStorageSync(KEYS.unlocks, next)
+}

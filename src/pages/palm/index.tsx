@@ -6,7 +6,7 @@ import { Loading } from '../../components/Loading'
 import { UnlockCard } from '../../components/UnlockCard'
 import { palmReading, PalmReadingResponse } from '../../lib/api'
 import { compressPalmImage, uploadPalmImage } from '../../lib/image'
-import { getUnlock, saveUnlock } from '../../lib/storage'
+import { getUnlock, removeUnlock, saveUnlock } from '../../lib/storage'
 
 function errorMessage(error: PalmReadingResponse['error'], fallback: string) {
   if (typeof error === 'string' && error) return error
@@ -61,6 +61,7 @@ export default function PalmPage() {
       }
       const detail = await palmReading({ action: 'detail', requestId, unlockToken, imageFileId })
       if (!detail.ok) {
+        if (detail.error && typeof detail.error === 'object' && detail.error.code === 'UNLOCK_REQUIRED') removeUnlock(storageKey)
         setError(errorMessage(detail.error, '详细结果暂时不可用，请稍后再试'))
         return
       }
