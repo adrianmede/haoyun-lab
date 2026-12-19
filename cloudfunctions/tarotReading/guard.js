@@ -98,7 +98,9 @@ async function createUnlock(openid, functionName, requestId) {
   const id = unlockId(openid, functionName, requestId)
   let existing
   try { existing = await db.collection('unlock_records').doc(id).get() } catch { existing = null }
-  if (!existing || !existing.data || existing.data.status !== 'pending') return null
+  const record = existing && existing.data
+  const expiredIssued = record && record.status === 'issued' && record.expiresAt && new Date(record.expiresAt).getTime() <= Date.now()
+  if (!record || (record.status !== 'pending' && !expiredIssued)) return null
   const token = crypto.randomBytes(24).toString('hex')
   await db.collection('unlock_records').doc(id).update({ data: { tokenHash: tokenHash(token), status: 'issued', mode: 'mock', issuedAt: new Date(), expiresAt: expiryDate() } })
   return token
